@@ -2,9 +2,10 @@
 
 A run's *record* (``studies/<study>/runs/<run-id>.json``) is small and lives in git: it is
 the provenance. Its *data* (``log.txt``, ``output/``, ``metrics.json``) lives in Vault,
-the results library, as one record per run (see ``vault.py``). Runs are separate
-processes started in their own session, so they survive the TUI closing; the TUI only
-reads records.
+the results library, as one record per run when the task produces simulation data, and
+otherwise beside the record in ``studies/<study>/runs/<run-id>/`` (see ``vault.py``).
+Runs are separate processes started in their own session, so they survive the TUI
+closing; the TUI only reads records.
 """
 
 from __future__ import annotations

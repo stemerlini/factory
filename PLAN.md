@@ -58,7 +58,7 @@ The scaffold had *project → stages → studies*. Vision v2 makes it recursive:
 | **Requirement** | Text + verification method + optional metric criterion; `parent` links flow down from the parent element; `allocated` names the block that must meet it | `req/*.md` per element |
 | **Architecture** | Blocks, ports, interfaces, requirement allocation. A block can become a child element | `architecture.yaml` per element |
 | **Study** | An analysis or simulation: a module task + params + inputs; sweeps for trade studies | `studies/S001-*/study.toml` |
-| **Run** | One execution with provenance and metrics | record in git, data in Vault (one record per run) |
+| **Run** | One execution with provenance and metrics | record in git; simulation data in Vault (one record per run), other runs' data beside the record |
 | **Decision** | A recorded choice (trade-off outcome, architecture option chosen) with the evidence linked | `decisions/D001-*.md` |
 | **Report** | Markdown generated from live data (description, diagram, trace table, plots, citations) + your text | Obsidian vault |
 | **Note** | Anything you write while working: research, analysis, meetings | Obsidian vault |
@@ -144,7 +144,8 @@ d2, graphviz; Obsidian is installed.
 | Sourced knowledge: papers, books, standards | **Citadel** | one library, cited by key |
 | Produced knowledge: notes, analyses, reports | **Obsidian vault** (`<vault>/Projects/<project>/<element>/`) | where you read and write |
 | Design data: requirements, architecture, studies, CAD, KiCad, code | **project git repo** | versioned, reproducible, diffable |
-| Bulky run outputs | **Vault** (`~/Data/simulations/<type>/…`) | too big for git; findable by every tool |
+| Simulation data (IRENE, Geant4, PIC, ngspice runs) | **Vault** (`~/Data/simulations/<type>/…`) | too big for git; findable by every tool |
+| Script and calculation runs | **project git repo** (`studies/<study>/runs/<run id>/`) | small; the work, not data |
 
 - The vault is not set up yet; its path is a Factory setting (`vault` in
   `~/.config/factory/config.toml`). Without it, note and report features say so and wait.
@@ -174,6 +175,19 @@ the Obsidian vault above.)
 - Factory calls the `vault` command; it does not import it. Without it a run cannot start.
 - `factory store-migrate` copies the runs of the older store (`~/Data/factory`) into Vault;
   the old store is kept until the user deletes it.
+
+### Only simulation data in Vault (decided 2026-12-01)
+
+Vault organises data, not the scripts and calculations that use it; filing every run put 93
+script runs (logs, metrics, plots) among the simulation results.
+
+- Filed in Vault: runs of `irene` → `rad_environment`, `geant4` → `transport`, `pic` →
+  `plasma`, `ngspice` → `circuit` (`vault.TYPES`). Supersedes "else the module's name" and
+  "every run is filed" above.
+- Every other run (`script`, `kicad`, `publication`, `software`, …) keeps `log.txt`,
+  `metrics.json` and `output/` in `studies/<study>/runs/<run id>/`, beside its run record,
+  committed with the project. The study fingerprint already skips `runs/`.
+- `factory store-migrate` also moves such runs out of Vault into the project.
 
 ## Iteration and trade studies
 
