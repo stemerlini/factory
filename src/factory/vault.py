@@ -24,6 +24,7 @@ if TYPE_CHECKING:
 
 DOMAIN = "simulations"
 OUTPUT = "output"
+DATA = {".csv", ".txt", ".dat", ".npz", ".h5", ".root"}  # files that become datasets
 TYPES = {"irene": "rad_environment", "geant4": "transport"}  # other modules: their own name
 
 
@@ -93,13 +94,46 @@ def open_record(
     return folder
 
 
+def datasets(folder: Path) -> list[str]:
+    """``--dataset`` specs for the data files in ``output/``: one per file, one per numbered
+    series (``name_001.txt`` … → ``name_*.txt``). A guess from names, not from content."""
+    groups: dict[str, list[str]] = {}
+    for f in sorted((folder / OUTPUT).rglob("*")):
+        if f.suffix in DATA and f.is_file() and not set(",=+") & set(f.name):
+            if re.search(r"input|ephem", f.name, re.I):
+                continue  # what the tool was given, not a result
+            rel = f.relative_to(folder).as_posix()
+            groups.setdefault(re.sub(r"\d+(?=\.[^.]+$)", "*", rel), []).append(rel)
+    specs, names = [], set()
+    for key, files in groups.items():
+        path = key if len(files) > 1 else files[0]
+        name = base = slug(re.sub(r"^output/|\*?\.[^./]+$", "", path).replace("*", "")) or "data"
+        for n in range(2, 1000):
+            if name not in names:
+                break
+            name = f"{base}-{n}"
+        names.add(name)
+        low = name.lower()
+        species = (
+            "electron" if re.search(r"spectrum-e\b|ae9|electron", low)
+            else "proton" if re.search(r"spectrum-p\b|ap9|proton", low)
+            else ""
+        )  # fmt: skip
+        quantity = next((q for q in ("flux", "dose", "spectrum") if q in low), name)
+        spec = f"name={name},quantity={quantity},format={Path(path).suffix[1:]},files={path}"
+        specs.append(spec + (f",species={species}" if species else ""))
+    return specs
+
+
 def seal(project: Project, study: Study, run: Run) -> None:
     """Hash the run's files and close its record: complete, or failed (also when cancelled)."""
+    folder = run_folder(project, study, run.id)
     _run(
         project,
         "seal",
         record_id(project, study, run.id),
         *(["--failed"] if run.status in ("failed", "cancelled") else []),
+        *(a for spec in datasets(folder) for a in ("--dataset", spec)),
     )
 
 
@@ -117,6 +151,8 @@ def migrate(project: Project, old_store: Path, runs_of) -> list[tuple[str, str]]
             if not old.is_dir():
                 continue
             if exists(project, study, run.id):
+                if run.status not in ("queued", "running"):
+                    seal(project, study, run)  # again, to add datasets to older records
                 done.append((run.id, "already filed"))
                 continue
             if run.status in ("queued", "running"):
