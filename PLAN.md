@@ -58,7 +58,7 @@ The scaffold had *project → stages → studies*. Vision v2 makes it recursive:
 | **Requirement** | Text + verification method + optional metric criterion; `parent` links flow down from the parent element; `allocated` names the block that must meet it | `req/*.md` per element |
 | **Architecture** | Blocks, ports, interfaces, requirement allocation. A block can become a child element | `architecture.yaml` per element |
 | **Study** | An analysis or simulation: a module task + params + inputs; sweeps for trade studies | `studies/S001-*/study.toml` |
-| **Run** | One execution with provenance and metrics | record in git, data in the run store |
+| **Run** | One execution with provenance and metrics | record in git, data in Vault (one record per run) |
 | **Decision** | A recorded choice (trade-off outcome, architecture option chosen) with the evidence linked | `decisions/D001-*.md` |
 | **Report** | Markdown generated from live data (description, diagram, trace table, plots, citations) + your text | Obsidian vault |
 | **Note** | Anything you write while working: research, analysis, meetings | Obsidian vault |
@@ -144,7 +144,7 @@ d2, graphviz; Obsidian is installed.
 | Sourced knowledge: papers, books, standards | **Citadel** | one library, cited by key |
 | Produced knowledge: notes, analyses, reports | **Obsidian vault** (`<vault>/Projects/<project>/<element>/`) | where you read and write |
 | Design data: requirements, architecture, studies, CAD, KiCad, code | **project git repo** | versioned, reproducible, diffable |
-| Bulky run outputs | **run store** (`~/Data/factory`) | too big for git |
+| Bulky run outputs | **Vault** (`~/Data/simulations/<type>/…`) | too big for git; findable by every tool |
 
 - The vault is not set up yet; its path is a Factory setting (`vault` in
   `~/.config/factory/config.toml`). Without it, note and report features say so and wait.
@@ -157,6 +157,23 @@ d2, graphviz; Obsidian is installed.
 - Citations use Citadel keys; report generation resolves them through Citadel's JSON CLI.
 - Requirements stay in the repo (design data, and the future requirements app edits them).
   An Obsidian Base can still show them if the vault links to the repo's `req/` folders.
+
+### Run data in Vault (decided 2026-12-01)
+
+The run store is replaced by Vault (`~/Projects/vault`), the user's results library, so
+every tool finds a run by what it is rather than by a Factory path. (Not to be confused with
+the Obsidian vault above.)
+
+- One Vault record per run, `simulations/<type>/<project>-<study>-<run id>` (type from the
+  module: `irene` → `rad_environment`, `geant4` → `transport`, else the module's name). The
+  id is derived, so Factory needs no lookup; `[store] root` is the library (default `~/Data`).
+- Record contents: `output/` (what the task wrote, `ctx.outputs_dir`), `log.txt`, `metrics.json`.
+  `vault new` opens it when the run starts, `vault seal` hashes and closes it (complete, or
+  failed for failed and cancelled runs); upstream runs (`@S001:…` inputs) become `parents`.
+- Every run is filed, whatever its status. The run record in git stays the provenance.
+- Factory calls the `vault` command; it does not import it. Without it a run cannot start.
+- `factory store-migrate` copies the runs of the older store (`~/Data/factory`) into Vault;
+  the old store is kept until the user deletes it.
 
 ## Iteration and trade studies
 
@@ -452,6 +469,6 @@ The particle-telescope and plasma-thruster trees live on as test fixtures.
 ## Open questions
 
 - Vault location (not set up yet).
-- Projects root (default `~/Hardware`, any folder per project since 2026-11-11); run store
-  (default `~/Data/factory`, off OneDrive).
+- Projects root (default `~/Hardware`, any folder per project since 2026-11-11); run data
+  in Vault (default library `~/Data`, `[store] root`).
 - Element ids/prefixes: free per project, or a fixed scheme (SYS / EL / ME / SW)?

@@ -26,6 +26,7 @@ from . import (
     review,
     runs,
     trace,
+    vault,
 )
 from .model import GATES
 from .modules import registry
@@ -192,7 +193,7 @@ def cmd_study_run(args):
         out(args, run.to_dict(), f"{run.id}: {run.status} {run.error}".rstrip())
         return 0 if run.status == "done" else 1
     run_id = runs.start(p, study)
-    out(args, {"run": run_id, "log": p.store / study.key / run_id / "log.txt"},
+    out(args, {"run": run_id, "log": vault.run_folder(p, study, run_id) / "log.txt"},
         f"Started {study.key} run {run_id}")
 
 
@@ -204,6 +205,14 @@ def cmd_runs(args):
         f"{r.id}  {r.study:18} {r.status:9} {r.commit or '-':12}{'+' if r.dirty else ' '} "
         + " ".join(f"{k}={m.value:g}{m.unit and ' ' + m.unit}" for k, m in r.metrics.items())
         for r in found))
+
+
+def cmd_store_migrate(args):
+    p = load(args)
+    old = Path(args.old).expanduser()
+    done = vault.migrate(p, old, runs.history)
+    out(args, [{"run": r, "result": what} for r, what in done],
+        "\n".join(f"{r}  {what}" for r, what in done) or f"no runs found under {old / p.id}")
 
 
 def cmd_log(args):
@@ -584,6 +593,9 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("-w", "--wait", action="store_true", help="run in the foreground")
     p = add("runs", cmd_runs, "run history")
     p.add_argument("study", nargs="?")
+    p = add("store-migrate", cmd_store_migrate,
+            "copy this project's runs from an older run store into Vault")
+    p.add_argument("old", nargs="?", default="~/Data/factory", help="the older run store")
     p = add("log", cmd_log, "print a run's log")
     p.add_argument("run")
     p = add("cancel", cmd_cancel, "stop a running run")

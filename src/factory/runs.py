@@ -1,9 +1,10 @@
 """Running studies and keeping their records.
 
 A run's *record* (``studies/<study>/runs/<run-id>.json``) is small and lives in git: it is
-the provenance. Its *data* (``log.txt``, ``outputs/``, ``metrics.json``) lives in the run
-store outside git. Runs are separate processes started in their own session, so they
-survive the TUI closing; the TUI only reads records.
+the provenance. Its *data* (``log.txt``, ``output/``, ``metrics.json``) lives in Vault,
+the results library, as one record per run (see ``vault.py``). Runs are separate
+processes started in their own session, so they survive the TUI closing; the TUI only
+reads records.
 """
 
 from __future__ import annotations
@@ -20,6 +21,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from . import vault
 from .model import Metric, Run, Study
 
 if TYPE_CHECKING:
@@ -42,7 +44,7 @@ def records_dir(study: Study) -> Path:
 
 
 def run_dir(project: Project, run: Run) -> Path:
-    return project.store / run.study / run.id
+    return vault.run_folder(project, project.study(run.study), run.id)
 
 
 def save(study: Study, run: Run) -> None:
@@ -85,6 +87,21 @@ def get(project: Project, run_id: str) -> tuple[Study, Run]:
     raise LookupError(f"no run {run_id!r}")
 
 
+def _parents(project: Project, study: Study) -> list[str]:
+    """Vault records of the runs this study's inputs come from (``@S001:name``)."""
+    found = []
+    for ref in study.inputs.values():
+        if ref.startswith("@"):
+            try:
+                up = project.study(study.resolve_key(ref[1:].partition(":")[0]))
+            except Exception:  # noqa: BLE001 - parents are a convenience; a bad ref fails later
+                continue
+            good = latest(project, up, status="done")
+            if good and vault.exists(project, up, good.id):
+                found.append(vault.record_id(project, up, good.id))
+    return found
+
+
 def _alive(pid: int | None) -> bool:
     if not pid:
         return False
@@ -103,8 +120,7 @@ def _alive(pid: int | None) -> bool:
 def start(project: Project, study: Study) -> str:
     """Start a run in the background (own session) and return its id."""
     run_id = new_id()
-    log = project.store / study.key / run_id / "log.txt"
-    log.parent.mkdir(parents=True, exist_ok=True)
+    log = vault.open_record(project, study, run_id, parents=_parents(project, study)) / "log.txt"
     with open(log, "ab") as out:
         subprocess.Popen(
             [sys.executable, "-m", "factory.runs", str(project.root), study.key, run_id],
@@ -135,8 +151,9 @@ def execute(project: Project, study: Study, run_id: str | None = None) -> Run:
         host=socket.gethostname(),
         pid=os.getpid(),
     )
-    rdir = run_dir(project, run)
-    (rdir / "outputs").mkdir(parents=True, exist_ok=True)
+    rdir = vault.open_record(
+        project, study, run_id, created=run.started, parents=_parents(project, study)
+    )
     log = rdir / "log.txt"
     save(study, run)
 
@@ -177,7 +194,7 @@ def execute(project: Project, study: Study, run_id: str | None = None) -> Run:
             run.metrics = _read_metrics(rdir / "metrics.json")
             if task.collect:
                 run.metrics.update(task.collect(ctx))
-            run.outputs = _hash_outputs(rdir / "outputs")
+            run.outputs = _hash_outputs(rdir / "output")
             run.status = "done"
         elif run.returncode < 0:
             run.status, run.error = "cancelled", f"signal {-run.returncode}"
@@ -189,6 +206,12 @@ def execute(project: Project, study: Study, run_id: str | None = None) -> Run:
             out.write(f"factory: {run.error}\n")
     run.pid = None
     run.finished = now()
+    try:
+        vault.seal(project, study, run)
+    except RuntimeError as e:
+        run.error = run.error or str(e)
+        with open(log, "a") as out:
+            out.write(f"factory: {e}\n")
     save(study, run)
     return run
 

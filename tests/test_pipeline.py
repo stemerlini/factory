@@ -120,3 +120,30 @@ def test_fingerprints_match_runs_recorded_before_the_digest_cache(tmp_path):
     assert pipeline.hash_tree(tmp_path / "d" / "a.txt") == hashlib.sha256(b"alpha").hexdigest()
     (tmp_path / "d" / "a.txt").write_text("alphA")
     assert pipeline.hash_tree(tmp_path / "d") != old
+
+
+def test_runs_are_filed_in_vault_with_their_parents(make):
+    import tomllib
+
+    p = make("blank")
+    d = p.root / "studies"
+    write_study(d / "S001-a", {"task": "script", "params": {"file": "a.py"}})
+    (d / "S001-a/a.py").write_text(
+        "import os,pathlib\npathlib.Path(os.environ['FACTORY_OUTPUTS'],'v').write_text('1')\n")
+    write_study(d / "S002-b", {"task": "script", "params": {"file": "b.py"},
+                               "inputs": {"v": "@S001:v"}})
+    (d / "S002-b/b.py").write_text("raise SystemExit(3)\n")
+    up = runs.execute(p, p.study("S001"))
+    down = runs.execute(p, p.study("S002"))
+
+    def record(run):
+        folder = runs.run_dir(p, run)
+        assert folder.parent == p.store_root / "simulations" / "script"
+        return folder, tomllib.loads((folder / "record.toml").read_text())
+
+    folder, rec = record(up)
+    assert rec["status"] == "complete" and (folder / "output/v").is_file()
+    assert {f["path"] for f in rec["files"]} >= {"output/v", "log.txt"}
+    _, rec = record(down)
+    assert rec["status"] == "failed" and len(rec["parents"]) == 1
+    assert rec["parents"][0].endswith(up.id)

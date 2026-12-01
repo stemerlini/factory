@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import os
 import re
 import shutil
 import subprocess
@@ -19,7 +20,7 @@ from .model import GATE_IDS, METHODS, STUDY_GATES, Criterion, Element, Requireme
 
 MANIFEST = "factory.toml"
 ELEMENT = "element.md"
-DEFAULT_STORE = Path.home() / "Data/factory"
+DEFAULT_STORE = Path(os.environ.get("VAULT_LIBRARY") or Path.home() / "Data")
 FRONTMATTER = re.compile(r"\A---\n(.*?)\n---\n?(.*)\Z", re.S)
 STUDY_DIR = re.compile(r"^(S\d{3,})(?:-.*)?$")
 
@@ -66,11 +67,6 @@ class Project:
             geant4=dict(data.get("geant4", {})),
             agent=data.get("agent", {}).get("default", ""),
         )
-
-    @property
-    def store(self) -> Path:
-        """This project's run store (outside git)."""
-        return self.store_root / self.id
 
     def enable(self, module: str, on: bool = True) -> None:
         """Enable (or disable) a module for this project in its manifest."""

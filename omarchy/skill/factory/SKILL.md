@@ -148,7 +148,10 @@ was added and where>"`.
 - Papers and books: Citadel, cited by citekey.
 - Notes and reports: the user's Obsidian vault (`factory status` shows whether it is configured).
 - Design data — requirements, architecture, studies, CAD, KiCad, code: the project repo.
-- Run outputs: the run store (`~/Data/factory`), referenced by run records in git.
+- Run outputs: Vault, one record per run (`simulations/<type>/<project>-<study>-<run id>`,
+  with `output/`, `log.txt`, `metrics.json`); `vault show <id>` or the `vault` MCP tools find
+  it, and the run record in git is the provenance. `factory store-migrate [OLD]` copies the
+  runs of the older run store (`~/Data/factory`) into Vault.
 
 ## CLI
 
