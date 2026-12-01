@@ -93,7 +93,7 @@ def test_environment_run_writes_spectra_source_and_dose(make, toolchain):
     study = environment_study(p, dose_depths_mm=[1.0, 2.0, 4.0], mission_years=2)
     run = runs.execute(p, study)
     assert run.status == "done", (runs.run_dir(p, run) / "log.txt").read_text()
-    out = runs.run_dir(p, run) / "outputs"
+    out = runs.run_dir(p, run) / "output"
     rows = list(csv.DictReader((out / "spectrum_e.csv").open()))
     assert [float(r["E_MeV"]) for r in rows] == [0.5, 1.0, 2.0]
     # integral = 2e4 (1 + z) / E with z = 0, 0.5, 1, 0 → mean factor 1.375, peak 2
@@ -115,7 +115,7 @@ def test_percentile_statistic_reads_the_percentile_file(make, toolchain):
     p = make()
     run = runs.execute(p, environment_study(p, statistic="p95", models=["AP9"]))
     assert run.status == "done"
-    assert (runs.run_dir(p, run) / "outputs/spectrum_p.csv").is_file()
+    assert (runs.run_dir(p, run) / "output/spectrum_p.csv").is_file()
 
 
 def test_missing_toolchain_fails_clearly(make, tmp_path, monkeypatch):
@@ -133,7 +133,7 @@ def test_raw_run_renders_placeholders(make, toolchain):
         "ModelType: AP9\nOutFile: ${FACTORY_OUTPUTS}/ap9.txt\nFluxType: 1PtDiff\n"
         "Energies: 10\nFluxOut: mean\n")
     run = runs.execute(p, p.study("S011"))
-    out = runs.run_dir(p, run) / "outputs"
+    out = runs.run_dir(p, run) / "output"
     assert run.status == "done"
     assert f"OutFile: {out}/ap9.txt" in (out / "irene_input.txt").read_text()
     assert (out / "ap9_mean_flux.txt").is_file()

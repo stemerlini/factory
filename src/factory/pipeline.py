@@ -97,7 +97,7 @@ def resolve_inputs(project: Project, study: Study) -> dict[str, Path]:
             if good is None:
                 raise ProjectError(
                     f"{study.key}: input {name!r} needs a successful run of {up_key}")
-            resolved[name] = runs.run_dir(project, good) / "outputs" / out
+            resolved[name] = runs.run_dir(project, good) / "output" / out
         else:
             resolved[name] = input_path(project, study, ref)
     return resolved
