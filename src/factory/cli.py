@@ -594,7 +594,7 @@ def parser() -> argparse.ArgumentParser:
     p = add("runs", cmd_runs, "run history")
     p.add_argument("study", nargs="?")
     p = add("store-migrate", cmd_store_migrate,
-            "copy this project's runs from an older run store into Vault")
+            "put runs' data in place: simulation data in Vault, the rest in the project")
     p.add_argument("old", nargs="?", default="~/Data/factory", help="the older run store")
     p = add("log", cmd_log, "print a run's log")
     p.add_argument("run")

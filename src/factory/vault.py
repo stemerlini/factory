@@ -1,6 +1,9 @@
-"""A run's data lives in Vault, the user's results library (``~/Projects/vault``).
+"""Runs that produce simulation data are filed in Vault, the user's results library
+(``~/Projects/vault``); every other run (scripts, calculations, checks, documents) keeps its
+data in the project, ``studies/<study>/runs/<run id>/`` beside its run record. Vault
+organises data, not the work that produced it.
 
-Each run is one Vault record, ``<library>/simulations/<type>/<project>-<study>-<run id>``,
+A filed run is one Vault record, ``<library>/simulations/<type>/<project>-<study>-<run id>``,
 with a deterministic id so Factory finds it without asking: the record holds the run's
 ``log.txt``, ``metrics.json`` and ``output/`` (what the task wrote). Factory opens the
 record with ``vault new`` when a run starts and seals it (checksums, status) when it ends;
@@ -25,16 +28,21 @@ if TYPE_CHECKING:
 DOMAIN = "simulations"
 OUTPUT = "output"
 DATA = {".csv", ".txt", ".dat", ".npz", ".h5", ".root"}  # files that become datasets
-TYPES = {"irene": "rad_environment", "geant4": "transport"}  # other modules: their own name
+# Modules whose runs are simulation data, and the Vault type they are filed under.
+TYPES = {"irene": "rad_environment", "geant4": "transport", "pic": "plasma", "ngspice": "circuit"}
 
 
 def slug(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", str(text).lower()).strip("-")
 
 
-def record_type(study: Study) -> str:
-    module = study.task.split(".", 1)[0]
-    return TYPES.get(module) or slug(module).replace("-", "_") or "factory"
+def record_type(study: Study) -> str | None:
+    """The Vault type a study's runs are filed under, or None if they stay in the project."""
+    return TYPES.get(study.task.split(".", 1)[0])
+
+
+def filed(study: Study) -> bool:
+    return record_type(study) is not None
 
 
 def record_id(project: Project, study: Study, run_id: str) -> str:
@@ -42,6 +50,8 @@ def record_id(project: Project, study: Study, run_id: str) -> str:
 
 
 def run_folder(project: Project, study: Study, run_id: str) -> Path:
+    if not filed(study):
+        return study.dir / "runs" / run_id
     return (
         project.store_root / DOMAIN / record_type(study) / record_id(project, study, run_id)
     )
@@ -70,9 +80,12 @@ def open_record(
     params: dict | None = None,
     parents: list[str] | None = None,
 ) -> Path:
-    """The run's folder, with its Vault record opened (once) for the task to write into."""
+    """The run's folder for the task to write into, with its Vault record opened (once) if
+    the run is filed in Vault."""
     folder = run_folder(project, study, run_id)
-    if not (folder / "record.toml").exists():
+    if not filed(study):
+        (folder / OUTPUT).mkdir(parents=True, exist_ok=True)
+    elif not (folder / "record.toml").exists():
         args = [
             "new",
             "--domain", DOMAIN,
@@ -126,7 +139,10 @@ def datasets(folder: Path) -> list[str]:
 
 
 def seal(project: Project, study: Study, run: Run) -> None:
-    """Hash the run's files and close its record: complete, or failed (also when cancelled)."""
+    """Hash the run's files and close its record: complete, or failed (also when cancelled).
+    Nothing to do for a run kept in the project."""
+    if not filed(study):
+        return
     folder = run_folder(project, study, run.id)
     _run(
         project,
@@ -138,33 +154,61 @@ def seal(project: Project, study: Study, run: Run) -> None:
 
 
 def exists(project: Project, study: Study, run_id: str) -> bool:
-    return (run_folder(project, study, run_id) / "record.toml").exists()
+    """Whether the run is filed in Vault."""
+    return filed(study) and (run_folder(project, study, run_id) / "record.toml").exists()
+
+
+def _copy(src: Path, folder: Path) -> None:
+    folder.mkdir(parents=True, exist_ok=True)
+    for item in src.iterdir():
+        if item.name == "record.toml":
+            continue
+        dest = folder / (OUTPUT if item.name == "outputs" else item.name)
+        if item.is_dir():
+            shutil.copytree(item, dest, dirs_exist_ok=True)
+        else:
+            shutil.copy2(item, dest)
+
+
+def _misfiled(project: Project, study: Study, run_id: str) -> Path | None:
+    """A Vault record of a run that is no longer filed in Vault (earlier, every run was)."""
+    rid = record_id(project, study, run_id)
+    return next((d for d in (project.store_root / DOMAIN).glob(f"*/{rid}")
+                 if (d / "record.toml").is_file()), None)
 
 
 def migrate(project: Project, old_store: Path, runs_of) -> list[tuple[str, str]]:
-    """Copy the runs of an older run store (``<old>/<project>/<study>/<run>``) into the
-    library. Returns ``(run id, what happened)``; a run already filed is left alone."""
+    """Put each run's data where it belongs: runs of data-producing modules into Vault,
+    copied from an older run store (``<old>/<project>/<study>/<run>``); the others into the
+    project, moved out of Vault if they were filed there, else copied from the older store.
+    Returns ``(run id, what happened)``; a run already in place is left alone."""
     done = []
     for study in project.studies():
         for run in runs_of(project, study):
             old = old_store / project.id / study.key / run.id
-            if not old.is_dir():
-                continue
-            if exists(project, study, run.id):
-                if run.status not in ("queued", "running"):
-                    seal(project, study, run)  # again, to add datasets to older records
-                done.append((run.id, "already filed"))
-                continue
             if run.status in ("queued", "running"):
                 done.append((run.id, "still running"))
-                continue
-            folder = open_record(project, study, run.id, created=run.started, params=run.params)
-            for item in old.iterdir():
-                dest = folder / (OUTPUT if item.name == "outputs" else item.name)
-                if item.is_dir():
-                    shutil.copytree(item, dest, dirs_exist_ok=True)
-                else:
-                    shutil.copy2(item, dest)
-            seal(project, study, run)
-            done.append((run.id, "filed"))
+            elif not filed(study):
+                folder = run_folder(project, study, run.id)
+                stray = _misfiled(project, study, run.id)
+                if stray:
+                    _copy(stray, folder)
+                    shutil.rmtree(stray)
+                    if not any(stray.parent.iterdir()):
+                        stray.parent.rmdir()
+                    done.append((run.id, "moved from Vault to the project"))
+                elif folder.is_dir() and any(folder.iterdir()):
+                    done.append((run.id, "already in the project"))
+                elif old.is_dir():
+                    _copy(old, folder)
+                    done.append((run.id, "copied to the project"))
+            elif exists(project, study, run.id):
+                seal(project, study, run)  # again, to add datasets to older records
+                done.append((run.id, "already filed"))
+            elif old.is_dir():
+                folder = open_record(project, study, run.id, created=run.started,
+                                     params=run.params)
+                _copy(old, folder)
+                seal(project, study, run)
+                done.append((run.id, "filed"))
     return done

@@ -122,9 +122,12 @@ def test_fingerprints_match_runs_recorded_before_the_digest_cache(tmp_path):
     assert pipeline.hash_tree(tmp_path / "d") != old
 
 
-def test_runs_are_filed_in_vault_with_their_parents(make):
+def test_runs_are_filed_in_vault_with_their_parents(make, monkeypatch):
     import tomllib
 
+    from factory import vault
+
+    monkeypatch.setattr(vault, "TYPES", {"script": "calc"})  # as if script made sim data
     p = make("blank")
     d = p.root / "studies"
     write_study(d / "S001-a", {"task": "script", "params": {"file": "a.py"}})
@@ -138,7 +141,7 @@ def test_runs_are_filed_in_vault_with_their_parents(make):
 
     def record(run):
         folder = runs.run_dir(p, run)
-        assert folder.parent == p.store_root / "simulations" / "script"
+        assert folder.parent == p.store_root / "simulations" / "calc"
         return folder, tomllib.loads((folder / "record.toml").read_text())
 
     folder, rec = record(up)
@@ -147,3 +150,35 @@ def test_runs_are_filed_in_vault_with_their_parents(make):
     _, rec = record(down)
     assert rec["status"] == "failed" and len(rec["parents"]) == 1
     assert rec["parents"][0].endswith(up.id)
+
+
+def test_calculations_stay_in_the_project_and_leave_vault(make):
+    from factory import vault
+
+    p = make("blank")
+    d = p.root / "studies"
+    write_study(d / "S001-a", {"task": "script", "params": {"file": "a.py"}})
+    (d / "S001-a/a.py").write_text(
+        "import os,pathlib\npathlib.Path(os.environ['FACTORY_OUTPUTS'],'v').write_text('1')\n")
+    write_study(d / "S002-b", {"task": "script", "params": {"file": "b.py"},
+                               "inputs": {"v": "@S001:v"}})
+    (d / "S002-b/b.py").write_text(
+        "import json,os\nv = json.loads(os.environ['FACTORY_INPUTS'])['v']\n"
+        "assert open(v).read() == '1'\n")
+    up = runs.execute(p, p.study("S001"))
+    down = runs.execute(p, p.study("S002"))
+    assert down.status == "done", runs.run_dir(p, down).joinpath("log.txt").read_text()
+    assert runs.run_dir(p, up) == d / "S001-a/runs" / up.id
+    assert (d / "S001-a/runs" / up.id / "output/v").is_file()
+    assert not (p.store_root / "simulations").exists()
+
+    # an older run that was filed in Vault moves back into the project
+    study = p.study("S001")
+    stray = p.store_root / "simulations/script" / vault.record_id(p, study, up.id)
+    (stray / "output").mkdir(parents=True)
+    (stray / "record.toml").write_text('id = "x"\n')
+    (stray / "output/w").write_text("2")
+    assert (up.id, "moved from Vault to the project") in vault.migrate(p, p.root, runs.history)
+    assert (d / "S001-a/runs" / up.id / "output/w").read_text() == "2"
+    assert not (d / "S001-a/runs" / up.id / "record.toml").exists()
+    assert not (p.store_root / "simulations/script").exists()
