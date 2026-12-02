@@ -138,7 +138,7 @@ task = "bspice.run"
 [params]
 file = "circuit.bsc"      # notebook (or .cir / .kicad_sch) kept in the study folder
 analysis = "ac"           # op | ac | noise | tran | dc
-output = "out"            # node the metrics are taken on
+output = "out"            # node the metrics are taken on (passed to bspice as --output for noise only)
 source = "VIN"            # input source (optional)
 fstart = 0.001            # Hz; also the lower edge of the noise integral
 fstop = 10
@@ -146,7 +146,9 @@ temperature = 50          # °C
 # args = "--steps 200"    # extra bspice options, verbatim
 ```
 
-Runs `bspice <analysis> <file> --out json` and keeps `output/bspice.json`. Metrics: op/dc
+Runs `bspice <analysis> <file> --out json` (BetterSPICE 1.0.0: results are read from
+`runs[0].result`, i.e. the first `temperature` corner; ac magnitudes are converted from dB to
+linear) and keeps `output/bspice.json`. Metrics: op/dc
 `v_<node>`; ac `dc_gain`, `peak_gain`, `bandwidth_3db`; noise `noise_rms` (density integrated
 over fstart..fstop); tran `final`, `vmin`, `vmax`. **The run fails when the solver reports a
 gmin retry** (gmin raised to nS hides femtoampere errors); the log shows the line. The module
