@@ -29,7 +29,8 @@ DOMAIN = "simulations"
 OUTPUT = "output"
 DATA = {".csv", ".txt", ".dat", ".npz", ".h5", ".root"}  # files that become datasets
 # Modules whose runs are simulation data, and the Vault type they are filed under.
-TYPES = {"irene": "rad_environment", "geant4": "transport", "pic": "plasma", "ngspice": "circuit"}
+TYPES = {"irene": "rad_environment", "geant4": "transport", "pic": "plasma", "ngspice": "circuit",
+         "bspice": "circuit"}
 
 
 def slug(text: str) -> str:

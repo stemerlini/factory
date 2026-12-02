@@ -325,3 +325,51 @@ def test_scene_is_valid_vtk_with_outlines_and_tracks(tmp_path):
     kinds = [int(t) for t in text[-n_lines:]]
     assert kinds.count(0) == 1 and kinds.count(1) == 1  # the 1-point track is dropped
     assert kinds.count(scene.OUTLINE) == n_lines - 2
+
+
+def _bspice_study(make, tmp_path, monkeypatch, stdout, stderr=""):
+    """A study that runs a fake ``bspice`` printing the given JSON."""
+    import stat
+
+    fake = tmp_path / "bin" / "bspice"
+    fake.parent.mkdir()
+    fake.write_text(f"#!/bin/sh\ncat <<'J'\n{stdout}\nJ\necho '{stderr}' >&2\n")
+    fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
+    monkeypatch.setenv("PATH", f"{fake.parent}:/usr/bin:/bin")
+    p = make()
+    study = p.root / "elements/fee/studies/S009-bspice"
+    study.mkdir()
+    (study / "circuit.bsc").write_text("{}")
+    (study / "study.toml").write_text(
+        'title = "AC"\ntask = "bspice.run"\n[params]\nfile = "circuit.bsc"\nanalysis = "ac"\n'
+        'output = "out"\nfstart = 0.001\nfstop = 10\n')
+    return Project.load(p.root), "fee/S009"
+
+
+AC = json.dumps({"frequency": [0.01, 0.1, 1, 10], "traces": {"V(out)": [100, 90, 10, 1]}})
+
+
+def test_bspice_study_extracts_metrics(make, tmp_path, monkeypatch):
+    from factory import runs
+
+    p, sid = _bspice_study(make, tmp_path, monkeypatch, AC)
+    run = runs.execute(p, p.study(sid))
+    assert run.status == "done", run.error
+    assert run.metrics["dc_gain"].value == 100
+    assert 0.1 < run.metrics["bandwidth_3db"].value < 0.2  # 70.7 between 0.1 (90) and 1 (10)
+
+
+def test_bspice_gmin_retry_fails_the_run(make, tmp_path, monkeypatch):
+    from factory import runs
+
+    p, sid = _bspice_study(make, tmp_path, monkeypatch, AC,
+                           stderr="warning: convergence failed, gmin raised to 1e-9")
+    run = runs.execute(p, p.study(sid))
+    assert run.status == "failed" and run.returncode == 3
+
+
+def test_bspice_integrated_noise():
+    from factory.modules import bspice
+
+    # flat 2 /sqrt(Hz) over 0..4 Hz, clipped to 1..3 Hz -> 2 * sqrt(2)
+    assert bspice.integrated_noise([0, 1, 2, 3, 4], [2] * 5, 1, 3) == pytest.approx(2 * 2**0.5)
