@@ -21,8 +21,9 @@ from ..model import Metric
 from .api import Check, Command, FileKind, Module, Param, RunContext, Task
 
 ANALYSES = ("op", "ac", "noise", "tran", "dc")
-# study parameter -> bspice option; only set parameters are passed
-OPTIONS = {"output": "--node", "source": "--source", "fstart": "--fstart", "fstop": "--fstop",
+# study parameter -> bspice option; only set parameters are passed. ``output`` is passed as
+# --output for ``noise`` only: the other analyses take no node and Factory reads it afterwards.
+OPTIONS = {"source": "--source", "fstart": "--fstart", "fstop": "--fstop",
            "temperature": "--temp"}
 RETRY = re.compile(r"gmin[^\n]{0,80}(retr|rais|increas|step|ramp|fallback)"
                    r"|(retr|rais|increas|step|ramp|fallback)[^\n]{0,80}gmin", re.I)
@@ -45,6 +46,8 @@ def run_command(ctx: RunContext) -> Command:
     for name, flag in OPTIONS.items():
         if p.get(name) not in (None, ""):
             argv += [flag, str(p[name])]
+    if p["analysis"] == "noise" and p.get("output"):
+        argv += ["--output", str(p["output"])]
     return Command(argv + str(p.get("args", "")).split(), cwd=ctx.study.dir)
 
 
@@ -96,6 +99,23 @@ def _series(v: Any) -> list[float] | None:
 def _norm(name: str) -> str:
     m = re.fullmatch(r"[vi]\((.+)\)", name.strip(), re.I)
     return (m.group(1) if m else name).strip().lower()
+
+
+def _result(data: Any) -> dict:
+    """BetterSPICE 1.0 wraps each ``--temp`` corner in ``runs[]``; the first is analysed."""
+    if isinstance(data, dict) and isinstance(data.get("runs"), list) and data["runs"]:
+        inner = data["runs"][0]
+        return inner.get("result", inner) if isinstance(inner, dict) else {}
+    return data
+
+
+def _by_name(data: dict, node: str) -> dict | None:
+    """The ``series[]`` entry named V(<node>), if the JSON has that shape."""
+    want = _norm(node)
+    for item in data.get("series") or []:
+        if isinstance(item, dict) and _norm(str(item.get("name", item.get("label", "")))) == want:
+            return item
+    return None
 
 
 def find_trace(data: dict, node: str) -> list[float] | None:
@@ -151,14 +171,26 @@ def collect(ctx: RunContext) -> dict[str, Metric]:
     raw = (ctx.outputs_dir / "bspice.json").read_text(errors="replace")
     if hit := gmin_retry(raw):
         raise RuntimeError(f"the solver reported a gmin retry: {hit}")
-    data = json.loads(raw)
+    data = _result(json.loads(raw))
     p = ctx.params
     node, analysis = p.get("output"), p["analysis"]
     if not node:
         return {}
-    series, axis = find_trace(data, node), find_axis(data)
     name = _norm(node)
     metrics: dict[str, Metric] = {}
+    entry = _by_name(data, node)
+    if analysis == "op" and name in [str(n).lower() for n in data.get("net_names", [])]:
+        names = [str(n).lower() for n in data["net_names"]]
+        return {f"v_{name}": Metric(float(data["node_v"][names.index(name)]))}
+    if analysis == "noise" and isinstance(data.get("onoise"), list) and data.get("f"):
+        lo = float(p["fstart"]) if p.get("fstart") else None
+        hi = float(p["fstop"]) if p.get("fstop") else None
+        return {"noise_rms": Metric(integrated_noise(data["f"], data["onoise"], lo, hi))}
+    if entry and isinstance(entry.get("mag_db"), list):  # dB -> linear
+        series = [10 ** (x / 20) for x in entry["mag_db"]]
+    else:
+        series = find_trace(data, node)
+    axis = find_axis(data)
     if analysis in ("op", "dc") and series is None:
         v = find_scalar(data, node)
         return {f"v_{name}": Metric(v)} if v is not None else {}

@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 import pytest
 
@@ -327,13 +328,16 @@ def test_scene_is_valid_vtk_with_outlines_and_tracks(tmp_path):
     assert kinds.count(scene.OUTLINE) == n_lines - 2
 
 
-def _bspice_study(make, tmp_path, monkeypatch, stdout, stderr=""):
-    """A study that runs a fake ``bspice`` printing the given JSON."""
+def _bspice_study(make, tmp_path, monkeypatch, stdout, stderr="", analysis="ac"):
+    """A study that runs a fake ``bspice`` printing the given JSON; like 1.0.0 it rejects
+    --node, and --output outside ``noise``."""
     import stat
 
     fake = tmp_path / "bin" / "bspice"
     fake.parent.mkdir()
-    fake.write_text(f"#!/bin/sh\ncat <<'J'\n{stdout}\nJ\necho '{stderr}' >&2\n")
+    fake.write_text(f"#!/bin/sh\ncase \"$*\" in *--node*) exit 2;; esac\n"
+                    f"case \"$1\" in noise) ;; *) case \"$*\" in *--output*) exit 2;; esac;; esac\n"
+                    f"cat <<'J'\n{stdout}\nJ\necho '{stderr}' >&2\n")
     fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
     monkeypatch.setenv("PATH", f"{fake.parent}:/usr/bin:/bin")
     p = make()
@@ -341,7 +345,8 @@ def _bspice_study(make, tmp_path, monkeypatch, stdout, stderr=""):
     study.mkdir()
     (study / "circuit.bsc").write_text("{}")
     (study / "study.toml").write_text(
-        'title = "AC"\ntask = "bspice.run"\n[params]\nfile = "circuit.bsc"\nanalysis = "ac"\n'
+        f'title = "AC"\ntask = "bspice.run"\n[params]\nfile = "circuit.bsc"\n'
+        f'analysis = "{analysis}"\n'
         'output = "out"\nfstart = 0.001\nfstop = 10\n')
     return Project.load(p.root), "fee/S009"
 
@@ -357,6 +362,29 @@ def test_bspice_study_extracts_metrics(make, tmp_path, monkeypatch):
     assert run.status == "done", run.error
     assert run.metrics["dc_gain"].value == 100
     assert 0.1 < run.metrics["bandwidth_3db"].value < 0.2  # 70.7 between 0.1 (90) and 1 (10)
+
+
+def test_bspice_1_0_0_json(make, tmp_path, monkeypatch):
+    from factory import runs
+
+    p, sid = _bspice_study(make, tmp_path, monkeypatch,
+                           (Path(__file__).parent / "bspice_ac_1_0_0.json").read_text())
+    run = runs.execute(p, p.study(sid))  # runs[0].result, V(OUT) in dB -> linear
+    assert run.status == "done", run.error
+    assert run.metrics["dc_gain"].value == pytest.approx(1.31e11, rel=0.01)
+    assert 0.1 < run.metrics["bandwidth_3db"].value < 1e6
+
+
+
+def test_bspice_1_0_0_op_json(make, tmp_path, monkeypatch):
+    from factory import runs
+
+    p, sid = _bspice_study(make, tmp_path, monkeypatch,
+                           (Path(__file__).parent / "bspice_op_1_0_0.json").read_text(),
+                           analysis="op")
+    run = runs.execute(p, p.study(sid))
+    assert run.status == "done", run.error
+    assert run.metrics["v_out"].value == pytest.approx(-1.818e-3, rel=1e-3)
 
 
 def test_bspice_gmin_retry_fails_the_run(make, tmp_path, monkeypatch):
