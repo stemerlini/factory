@@ -6,7 +6,7 @@ A universal development workbench for Omarchy. A product is a tree of **elements
 (system → subsystems → components); every element goes through the same loop —
 Describe · Research · Architect · Concept · Analyse · Lock · Design · Deliver — with each
 gate's status computed from what exists. Requirements carry criteria on metrics; studies
-run module tasks (Geant4, IRENE AE9/AP9, PIC, ngspice, KiCad, pytest, scripts…) and record runs whose
+run module tasks (Geant4, IRENE AE9/AP9, PIC, ngspice, KiCad, pytest, cargo, scripts…) and record runs whose
 metrics pass or fail them; derived requirements roll up to their parents; any change marks
 what depends on it stale. Notes and reports live in the Obsidian vault, papers in Citadel,
 design data in the project's git repo.
