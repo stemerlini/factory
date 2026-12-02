@@ -61,6 +61,34 @@ def test_ngspice_meas_parsing(tmp_path):
     assert found["vmin"].value == pytest.approx(-3.67e-4)
 
 
+def test_cargo_task_command_and_totals(tmp_path, monkeypatch):
+    import shutil
+    from types import SimpleNamespace
+
+    from factory.modules import software
+
+    monkeypatch.setattr(shutil, "which", lambda exe: "/bin/mise" if exe == "mise" else None)
+    ctx = SimpleNamespace(
+        params={"path": "design", "toolchain": "stable", "release": True, "features": ["a", "b"]},
+        element_dir=tmp_path, run_dir=tmp_path / "run", outputs_dir=tmp_path / "run/output")
+    cmd = software.cargo_command(ctx)
+    assert cmd.argv == ["mise", "x", "rust@stable", "--", "cargo", "test", "--workspace",
+                        "--release", "--features", "a,b"]
+    assert cmd.cwd == tmp_path / "design"
+
+    ctx.run_dir.mkdir()
+    (ctx.run_dir / "log.txt").write_text(
+        "test result: ok. 5 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out\n"
+        "test result: FAILED. 2 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out\n")
+    got = software.cargo_collect(ctx)
+    assert (got["tests"].value, got["tests_passed"].value, got["tests_failed"].value) == (9, 7, 1)
+    assert (ctx.outputs_dir / "cargo-test.log").exists()
+
+    (ctx.run_dir / "log.txt").write_text("error: could not compile\n")
+    with pytest.raises(ValueError):
+        software.cargo_collect(ctx)
+
+
 def test_viewer_lookup(tmp_path, monkeypatch):
     import shutil
     from pathlib import Path

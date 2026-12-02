@@ -90,7 +90,7 @@ requirements changed show as affected.
 | system | geant4, pic/mhd, omere, script, pascaline | — (architecture) | system report, verification matrix, BOM roll-up |
 | electronics | ngspice, script | KiCad (schematic, layout, ERC/DRC) | BOM, Gerbers, schematic PDF, report |
 | mechanical | FEA (CalculiX/Elmer), thermal, script | FreeCAD / build123d | STEP, drawings, mechanical BOM |
-| software | tests, benchmarks (pytest metrics) | code repo | release, test report |
+| software | tests, benchmarks (pytest or cargo metrics) | code repo | release, test report |
 | generic | script, pascaline | files | report |
 
 New kinds come from modules (e.g. *optics*, *thruster*), not from the core.
@@ -479,6 +479,13 @@ The particle-telescope and plasma-thruster trees live on as test fixtures.
 7. **Mechanics** — FreeCAD/build123d, STEP export, FEA (CalculiX/Elmer), drawings.
 8. **Software kind** — test/benchmark metrics; release deliverable.
 9. **Environment** — OMERE (Wine) / AE9AP9; trade-study sweeps; install into Omarchy; MCP.
+
+### software.cargo (decided 2026-12-02)
+
+- `software.cargo` runs `cargo test --workspace` (params `path`, `toolchain`, `release`,
+  `features`) through `mise x rust@<toolchain>`, else `rustup run`, else plain `cargo`. It
+  sums the `test result:` lines into `tests`, `tests_passed`, `tests_failed` like
+  `software.pytest`, and keeps the log as `output/cargo-test.log`. Requested by Reliability.
 
 ## Open questions
 
