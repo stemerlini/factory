@@ -487,6 +487,16 @@ The particle-telescope and plasma-thruster trees live on as test fixtures.
   sums the `test result:` lines into `tests`, `tests_passed`, `tests_failed` like
   `software.pytest`, and keeps the log as `output/cargo-test.log`. Requested by Reliability.
 
+### bspice (decided 2026-12-02)
+
+- `bspice.run` runs BetterSPICE headless (`bspice <analysis> <file> --out json`) for
+  `.bsc`/`.cir`/`.kicad_sch` in the study folder: KiCad stays the design, BetterSPICE the
+  what-if notebook. Metrics come from the JSON (node voltage, -3 dB bandwidth, integrated
+  noise, tran extremes). A gmin retry in the output fails the run: raised gmin hides
+  femtoampere errors. Filed in Vault as `circuit`, like ngspice. Requested by electrometer
+  (factory-10). The JSON layout and CLI option names were written without the binary at
+  hand (tolerant parsing; `OPTIONS` and `args` in `modules/bspice.py`): confirm on first use.
+
 ## Open questions
 
 - Vault location (not set up yet).

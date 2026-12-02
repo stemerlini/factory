@@ -39,7 +39,7 @@ module = Module(
     id="kicad",
     title="KiCad",
     description="Schematics, PCB layout, ERC/DRC.",
-    kinds=[ElementKind("electronics", "Electronics", "⏚", ("kicad", "ngspice", "script"),
+    kinds=[ElementKind("electronics", "Electronics", "⏚", ("kicad", "ngspice", "bspice", "script"),
                        "EL", "Circuits and boards.")],
     tasks=[
         Task(

@@ -13,7 +13,7 @@ if TYPE_CHECKING:
     from ..project import Project
 
 BUILTIN = (
-    "core", "script", "geant4", "irene", "pic", "ngspice", "kicad", "freecad", "software",
+    "core", "script", "geant4", "irene", "pic", "ngspice", "bspice", "kicad", "freecad", "software",
     "publication",
     "pascaline",
     "citadel",
