@@ -171,7 +171,7 @@ CAD_STACK = {"layers": [{"name": "D1", "material": "G4_Si", "thickness_um": 300,
                       "position_mm": [1, 2, -20], "rotation_deg": [0, 0, 90]}]}
 
 
-def fake_brick(tmp_path, pin="abc"):
+def fake_ebrick(tmp_path, pin="abc"):
     def export(ref, dest):
         dest.mkdir(parents=True, exist_ok=True)
         (dest / "plate.gdml").write_text(PART_GDML)
@@ -180,12 +180,12 @@ def fake_brick(tmp_path, pin="abc"):
     return export
 
 
-def test_cad_part_from_brick_is_merged_into_the_world(tmp_path):
+def test_cad_part_from_ebrick_is_merged_into_the_world(tmp_path):
     import xml.etree.ElementTree as ET
 
     from factory.modules import stack
 
-    cad = stack.fetch(CAD_STACK, tmp_path / "inputs", export=fake_brick(tmp_path))
+    cad = stack.fetch(CAD_STACK, tmp_path / "inputs", export=fake_ebrick(tmp_path))
     root = ET.fromstring(stack.to_gdml(CAD_STACK, cad))
     world = next(v for v in root.iter("volume") if v.get("name") == "World")
     pv = next(p for p in world.iter("physvol") if p.get("name") == "plate_pv")
@@ -213,7 +213,7 @@ def test_stack_of_cad_parts_only_needs_no_layers(tmp_path):
     path = tmp_path / "stack.yaml"
     path.write_text(yaml.safe_dump({"cad": CAD_STACK["cad"]}))
     spec = stack.load(path)
-    cad = stack.fetch(spec, tmp_path / "inputs", export=fake_brick(tmp_path))
+    cad = stack.fetch(spec, tmp_path / "inputs", export=fake_ebrick(tmp_path))
     world = next(v for v in ET.fromstring(stack.to_gdml(spec, cad)).iter("volume")
                  if v.get("name") == "World")
     assert [p.get("name") for p in world.iter("physvol")] == ["plate_pv"]
@@ -228,9 +228,9 @@ def test_cad_part_must_be_pinned_and_match_its_pin(tmp_path):
 
     unpinned = {**CAD_STACK, "cad": [{"name": "P", "ref": "plate/sim@latest"}]}
     with pytest.raises(stack.StackError, match="pin"):
-        stack.fetch(unpinned, tmp_path, export=fake_brick(tmp_path))
+        stack.fetch(unpinned, tmp_path, export=fake_ebrick(tmp_path))
     with pytest.raises(stack.StackError, match="pin"):
-        stack.fetch(CAD_STACK, tmp_path, export=fake_brick(tmp_path, pin="other"))
+        stack.fetch(CAD_STACK, tmp_path, export=fake_ebrick(tmp_path, pin="other"))
 
 
 def test_geant4_run_command_from_a_stack(make, monkeypatch):

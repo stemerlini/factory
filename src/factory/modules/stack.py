@@ -13,19 +13,20 @@ The stack is described front to back along +z, the front face at z = 0::
     volumes:                     # housing, collimators: tubes at an absolute z
       - {name: Collimator, material: G4_W, rmin_mm: 5, rmax_mm: 15, z_mm: -10, length_mm: 8}
 
-    cad:                         # parts from Brick (the 3D parts library), pinned
+    cad:                         # parts from eBrick (the 3D parts library), pinned
       - {name: Housing, ref: "repe-housing/geant4@v1#sha256:<pin>", position_mm: [0, 0, 20],
          rotation_deg: [0, 0, 0], sensitive: false}
 
 A layer's thickness is ``thickness_nm``, ``_um`` or ``_mm``; ``gap_mm`` is the vacuum before it.
 
-A ``cad`` entry is exported from Brick as GDML (``brick export REF -f gdml``, hash-checked) and its
-volumes are merged into the world at ``position_mm`` (the origin of the part's frame, mm), turned
+A ``cad`` entry is exported from eBrick as GDML (``ebrick export REF -f gdml``, hash-checked)
+and its volumes are merged into the world at ``position_mm`` (the origin of the part's frame, mm),
+turned
 by ``rotation_deg`` as in GDML's ``<rotation>`` (Geant4 rotates the frame: a part turned +30
 degrees about z is ``[0, 0, -30]``). The ref must carry its pin; ``sensitive: true`` records
 every volume of the part.
 
-``layers`` is optional when ``cad`` places the geometry: a head drawn entirely in Brick is a
+``layers`` is optional when ``cad`` places the geometry: a head drawn entirely in eBrick is a
 stack of ``cad`` parts alone.
 """
 
@@ -67,7 +68,7 @@ def load(path: Path) -> dict:
 
 @dataclass
 class Cad:
-    """A Brick part fetched for a run: the pinned ref it came from and its GDML."""
+    """An eBrick part fetched for a run: the pinned ref it came from and its GDML."""
 
     name: str
     ref: str
@@ -82,13 +83,13 @@ class Cad:
     half: tuple[float, float, float] = (0.0, 0.0, 0.0)  # half-sizes of the part's world box
 
 
-def brick_export(ref: str, dest: Path) -> dict:
-    """``brick export REF -f gdml -o DEST --json``: Brick checks the file against the pin."""
+def ebrick_export(ref: str, dest: Path) -> dict:
+    """``ebrick export REF -f gdml -o DEST --json``: eBrick checks the file against the pin."""
     dest.mkdir(parents=True, exist_ok=True)
-    done = subprocess.run(["brick", "export", ref, "-f", "gdml", "-o", str(dest), "--json"],
+    done = subprocess.run(["ebrick", "export", ref, "-f", "gdml", "-o", str(dest), "--json"],
                           capture_output=True, text=True)
     if done.returncode:
-        raise StackError(f"brick export {ref}: {(done.stderr or done.stdout).strip()}")
+        raise StackError(f"ebrick export {ref}: {(done.stderr or done.stdout).strip()}")
     return json.loads(done.stdout)
 
 
@@ -99,8 +100,9 @@ def _vec(entry: dict, key: str) -> tuple[float, float, float]:
     return float(v[0]), float(v[1]), float(v[2])
 
 
-def fetch(stack: dict, dest: Path, export: Callable[[str, Path], dict] = brick_export) -> list[Cad]:
-    """Export every ``cad`` part of the stack from Brick into ``dest/<name>/``, refusing a ref
+def fetch(stack: dict, dest: Path,
+          export: Callable[[str, Path], dict] = ebrick_export) -> list[Cad]:
+    """Export every ``cad`` part of the stack from eBrick into ``dest/<name>/``, refusing a ref
     without a pin or a file whose pin is not the one asked for."""
     found: list[Cad] = []
     for entry in stack.get("cad", []) or []:
@@ -108,10 +110,11 @@ def fetch(stack: dict, dest: Path, export: Callable[[str, Path], dict] = brick_e
         asked = ref.partition("#sha256:")[2]
         if not asked or "@" not in ref:
             raise StackError(f"{name}: ref {ref!r} needs a version and its pin, "
-                             "item[/variant]@vN#sha256:<pin> (brick export prints it)")
+                             "item[/variant]@vN#sha256:<pin> (ebrick export prints it)")
         got = export(ref, Path(dest) / name)
         if got.get("pin") != asked:
-            raise StackError(f"{name}: Brick served pin {got.get('pin')!r}, not the pinned {asked}")
+            raise StackError(f"{name}: eBrick served pin {got.get('pin')!r}, "
+                             f"not the pinned {asked}")
         cad = Cad(name, got.get("ref", ref), asked, Path(got["path"]), _vec(entry, "position_mm"),
                   _vec(entry, "rotation_deg"), bool(entry.get("sensitive", False)),
                   got.get("behind"))
