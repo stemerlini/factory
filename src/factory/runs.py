@@ -133,6 +133,20 @@ def start(project: Project, study: Study) -> str:
     return run_id
 
 
+def host() -> str:
+    """Host named in run records: ``FACTORY_HOST``, else ``host`` in config.toml, else the
+    machine's name. An empty value or ``-`` omits it (records are committed to git)."""
+    from . import config
+
+    value = os.environ.get("FACTORY_HOST")
+    if value is None:
+        value = config.load().get("host")
+    if value is None:
+        return socket.gethostname()
+    value = str(value).strip()
+    return "" if value == "-" else value
+
+
 def execute(project: Project, study: Study, run_id: str | None = None) -> Run:
     """Run a study in this process and return its finished record."""
     from . import pipeline
@@ -149,7 +163,7 @@ def execute(project: Project, study: Study, run_id: str | None = None) -> Run:
         started=now(),
         commit=commit,
         dirty=dirty,
-        host=socket.gethostname(),
+        host=host(),
         pid=os.getpid(),
     )
     rdir = vault.open_record(

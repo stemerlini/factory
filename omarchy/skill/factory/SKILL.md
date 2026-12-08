@@ -155,6 +155,10 @@ was added and where>"`.
   record in git is the provenance. `factory store-migrate [OLD]` puts each run's data where
   it belongs (from the older run store `~/Data/factory`, or out of Vault for scripts).
 
+Run records carry `host` (the machine name). To not commit a hostname, the user sets
+`FACTORY_HOST` or `host = "..."` in `~/.config/factory/config.toml` (`-` omits it); do not
+work around it in a project.
+
 ## CLI
 
 ```sh

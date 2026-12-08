@@ -497,6 +497,12 @@ The particle-telescope and plasma-thruster trees live on as test fixtures.
   (factory-10). The JSON layout and CLI option names were written without the binary at
   hand (tolerant parsing; `OPTIONS` and `args` in `modules/bspice.py`): confirm on first use.
 
+### Run record host (decided 2026-12-08)
+
+- `host` in a run record is `FACTORY_HOST`, else `host` in the user's `config.toml`, else the
+  hostname; `-` or empty omits it. User-level on purpose: a project's `factory.toml` is
+  committed and would itself name the host. Requested by Reliability (factory-12).
+
 ## Open questions
 
 - Vault location (not set up yet).
