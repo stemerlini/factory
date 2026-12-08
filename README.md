@@ -165,7 +165,7 @@ request:
 | `h` | history: show accepted, rejected and declined requests too (hidden otherwise) |
 
 A `design` request is a job for a tool that makes things: another collimator, a parameter
-sweep of a part. Sent to `brick`, its session makes one variant per design in the parts library
+sweep of a part. Sent to `ebrick`, its session makes one variant per design in the parts library
 (no branch or pull request) and hands back every part as a pinned reference, which the project
 puts in a `stack.yaml` `cad:` entry; the project's agent hears the list when you accept.
 
@@ -234,7 +234,7 @@ application, so a study needs no C++. Give `geant4.run` a geometry as the `stack
 isotropic or cos-law source, or the IRENE `gps_*.mac`). A stack lists `layers` front to back
 (`name`, `material`, `thickness_nm|um|mm`, `radius_mm` (disc), `half_mm` (square) or `half_x_mm` + `half_y_mm` (rectangle), optional `gap_mm`), optional
 `materials` (`{density_g_cm3, formula}`), `volumes` (tubes for housings and collimators) and
-`cad` (parts from [Brick](https://github.com/stemerlini/brick), the 3D parts library; see
+`cad` (parts from [eBrick](https://github.com/stemerlini/ebrick), the 3D parts library; see
 below); the front face is at z = 0. `layers` may be left out when `cad` parts make the whole
 geometry. Parameters: `physics` (any Geant4 reference list, default
 FTFP_BERT_EMZ), `sensitive` (volumes to record; default the layers and `sensitive: true` cad parts, or everything in a GDML
@@ -249,13 +249,13 @@ out of order, `factory-g4` uses temporary disk space and merges the remaining ro
 `events.csv` has one row per event: `species, E_MeV, <volume>_keV…, back,
 escape` (the primary last left the stack towards -z, or towards +z/sideways).
 
-A `cad` entry, `{name, ref, position_mm, rotation_deg, sensitive}`, places a Brick part in the
-world: before the run Factory calls `brick export REF -f gdml`, which checks the file against the
-pin in `ref` (`item/variant@vN#sha256:<pin>`, which `brick export` prints; an unpinned ref is
+A `cad` entry, `{name, ref, position_mm, rotation_deg, sensitive}`, places an eBrick part in the
+world: before the run Factory calls `ebrick export REF -f gdml`, which checks the file against the
+pin in `ref` (`item/variant@vN#sha256:<pin>`, which `ebrick export` prints; an unpinned ref is
 refused), and merges the part's volumes at `position_mm` (the origin of the part's frame).
 `rotation_deg` is GDML's `<rotation>`: Geant4 turns the frame, so a part turned +30° about z is
 `[0, 0, -30]`. `sensitive: true` records every volume of the part; their names are in
-`brick show REF --json`. The run keeps `cad.json` (refs and pins, so a run says which geometry it
+`ebrick show REF --json`. The run keeps `cad.json` (refs and pins, so a run says which geometry it
 used) and the 3D view draws each part's box. A part overlapping the stack is not checked.
 
 The tracks of the first `tracks` events (default 20, 0 = none) are drawn with the volume outlines

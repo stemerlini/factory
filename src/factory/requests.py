@@ -35,7 +35,7 @@ ACCEPTED, REJECTED, DECLINED = "accepted", "rejected", "declined"
 WAITING = (OPEN, SENT, DELIVERED)
 ENDED = (ACCEPTED, REJECTED, DECLINED)
 # Kinds that add to a tool's data (its library), not its code: done locally, no pull request.
-# A ``design`` is a job for a tool that makes things (Brick: another collimator, a parameter
+# A ``design`` is a job for a tool that makes things (eBrick: another collimator, a parameter
 # sweep of a part): its result is parts in the library, named by pinned reference.
 DATA_KINDS = ("material", "data", "design")
 FACTORY = Path(__file__).resolve().parents[2]
@@ -314,16 +314,16 @@ def prompt(r: Request, repo: Path | None = None) -> str:
     if r.kind == "design":
         return head + (
             "This is a design job: make the parts in the tool's own library, with the tool's "
-            "commands (Brick: `brick new`, `brick add ITEM/VARIANT part.py -p k=v -m \"why\"`, "
-            "`brick derive`; read `brick --help` and its skill). One variant of the same item "
+            "commands (eBrick: `ebrick new`, `ebrick add ITEM/VARIANT part.py -p k=v -m \"why\"`, "
+            "`ebrick derive`; read `ebrick --help` and its skill). One variant of the same item "
             "per design or parameter set, named for what differs (`aperture-w13`), never a "
             "new unrelated item; keep each parameter set in the variant's purpose. Check each "
-            "part builds, `brick verify` passes, and the GDML loads. No branch, no commit, "
+            "part builds, `ebrick verify` passes, and the GDML loads. No branch, no commit, "
             "no pull request. First say what you will make and with which parameters, and "
             "wait for my go-ahead. When it is done, run\n"
             f"`factory requests --close {r.id} -n \"<every part as its pinned reference, "
             "item/variant@vN#sha256:<pin>, with its parameters, one per line>\"`.\n"
-            "If it needs code after all (a feature Brick lacks), say so and wait. If it does "
+            "If it needs code after all (a feature eBrick lacks), say so and wait. If it does "
             f"not belong in this tool, run `factory requests --close {r.id} --decline -n "
             "\"<why, and what the project could do instead>\"`.")
     if r.kind in DATA_KINDS:

@@ -42,7 +42,7 @@ def _turn(p: tuple[float, float, float], deg: tuple[float, float, float]):
 
 
 def cad_outlines(cad: list) -> list[Line]:
-    """The box around each Brick part (its tight world), at its place in the stack."""
+    """The box around each eBrick part (its tight world), at its place in the stack."""
     lines: list[Line] = []
     for c in cad:
         hx, hy, hz = c.half
