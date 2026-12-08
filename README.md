@@ -108,6 +108,10 @@ Any agent that speaks the [Agent Client Protocol](https://agentclientprotocol.co
 | opencode | `opencode` | `opencode acp` |
 | Codex | `codex` | `codex-acp`, else `npx -y @zed-industries/codex-acp` |
 
+Run records name the machine they ran on (`host`) and go into git. To keep a hostname out,
+set `FACTORY_HOST=<name>` or `host = "<name>"` in `~/.config/factory/config.toml`; `-` (or
+empty) leaves the host out.
+
 Pick yours in `~/.config/factory/config.toml`, or per project in `factory.toml`:
 
 ```toml

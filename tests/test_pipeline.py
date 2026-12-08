@@ -1,6 +1,6 @@
 import pytest
 
-from factory import pipeline, runs, trace
+from factory import config, pipeline, runs, trace
 from factory.project import ProjectError, write_study
 
 
@@ -182,3 +182,14 @@ def test_calculations_stay_in_the_project_and_leave_vault(make):
     assert (d / "S001-a/runs" / up.id / "output/w").read_text() == "2"
     assert not (d / "S001-a/runs" / up.id / "record.toml").exists()
     assert not (p.store_root / "simulations/script").exists()
+
+
+def test_host_in_run_records_is_configurable(make, monkeypatch):
+    p = make()
+    monkeypatch.setenv("FACTORY_HOST", "lab-pc")
+    assert runs.execute(p, p.study("S001")).host == "lab-pc"
+    monkeypatch.setenv("FACTORY_HOST", "-")
+    assert runs.execute(p, p.study("S001")).host == ""
+    monkeypatch.delenv("FACTORY_HOST")
+    config.save({"host": "from-config"})
+    assert runs.execute(p, p.study("S001")).host == "from-config"
