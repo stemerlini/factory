@@ -1,9 +1,10 @@
 """Running studies and keeping their records.
 
 A run's *record* (``studies/<study>/runs/<run-id>.json``) is small and lives in git: it is
-the provenance. Its *data* (``log.txt``, ``output/``, ``metrics.json``) lives in Vault,
-the results library, as one record per run when the task produces simulation data, and
-otherwise beside the record in ``studies/<study>/runs/<run-id>/`` (see ``vault.py``).
+the provenance. Its *data* (``input/``, ``output/``, ``run/log.txt``, ``run/metrics.json``)
+lives in Vault, the results library, as one record per run when the task produces
+simulation data, and otherwise beside the record in ``studies/<study>/runs/<run-id>/``
+(see ``vault.py``).
 Runs are separate processes started in their own session, so they survive the TUI
 closing; the TUI only reads records.
 """
@@ -121,7 +122,8 @@ def _alive(pid: int | None) -> bool:
 def start(project: Project, study: Study) -> str:
     """Start a run in the background (own session) and return its id."""
     run_id = new_id()
-    log = vault.open_record(project, study, run_id, parents=_parents(project, study)) / "log.txt"
+    folder = vault.open_record(project, study, run_id, parents=_parents(project, study))
+    log = vault.log_file(folder)
     with open(log, "ab") as out:
         subprocess.Popen(
             [sys.executable, "-m", "factory.runs", str(project.root), study.key, run_id],
@@ -169,7 +171,7 @@ def execute(project: Project, study: Study, run_id: str | None = None) -> Run:
     rdir = vault.open_record(
         project, study, run_id, created=run.started, parents=_parents(project, study)
     )
-    log = rdir / "log.txt"
+    log = vault.log_file(rdir)
     save(study, run)
 
     try:
@@ -206,7 +208,7 @@ def execute(project: Project, study: Study, run_id: str | None = None) -> Run:
             run.returncode = proc.wait()
 
         if run.returncode == 0:
-            run.metrics = _read_metrics(rdir / "metrics.json")
+            run.metrics = read_metrics(rdir)
             if task.collect:
                 run.metrics.update(task.collect(ctx))
             run.outputs = _hash_outputs(rdir / "output")
@@ -239,10 +241,12 @@ def cancel(project: Project, run_id: str) -> bool:
     return True
 
 
-def _read_metrics(path: Path) -> dict[str, Metric]:
-    if not path.exists():
-        return {}
-    data = json.loads(path.read_text())
+def read_metrics(folder: Path) -> dict[str, Metric]:
+    """A run's metrics: ``run/metrics.json``, and ``metrics.json`` beside ``output/`` (the
+    earlier layout, and scripts that still write ``$FACTORY_OUTPUTS/../metrics.json``)."""
+    data = {}
+    for f in vault.metrics_files(folder):
+        data.update(json.loads(f.read_text()))
     return {k: Metric(float(v["value"]), v.get("unit", "")) if isinstance(v, dict)
             else Metric(float(v)) for k, v in data.items()}
 

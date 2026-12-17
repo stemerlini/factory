@@ -10,7 +10,7 @@ import sys
 
 import pytest
 
-from factory import runs
+from factory import runs, vault
 from factory.modules import irene, registry
 from factory.project import write_study
 
@@ -92,7 +92,7 @@ def test_environment_run_writes_spectra_source_and_dose(make, toolchain):
     p = make()
     study = environment_study(p, dose_depths_mm=[1.0, 2.0, 4.0], mission_years=2)
     run = runs.execute(p, study)
-    assert run.status == "done", (runs.run_dir(p, run) / "log.txt").read_text()
+    assert run.status == "done", vault.find_log(runs.run_dir(p, run)).read_text()
     out = runs.run_dir(p, run) / "output"
     rows = list(csv.DictReader((out / "spectrum_e.csv").open()))
     assert [float(r["E_MeV"]) for r in rows] == [0.5, 1.0, 2.0]

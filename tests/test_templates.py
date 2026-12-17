@@ -4,7 +4,7 @@ import shutil
 
 import pytest
 
-from factory import gates, runs, trace
+from factory import gates, runs, trace, vault
 from factory.cli import problems
 
 
@@ -30,7 +30,7 @@ def test_hardware_budgets_verify_mass_and_power(make):
 def test_software_tests_run(make):
     p = make("software")
     run = runs.execute(p, p.study("S001"))
-    assert run.status == "done", runs.run_dir(p, run).joinpath("log.txt").read_text()
+    assert run.status == "done", vault.find_log(runs.run_dir(p, run)).read_text()
     assert run.metrics["tests"].value == 1
     assert {t.requirement.id: t.status for t in trace.trace(p)}["SW-001"] == trace.PASS
 

@@ -266,7 +266,8 @@ def main() -> None:
         for d, t in zip(depths, total, strict=True):
             print(f"{d:8.3g} mm  {t:10.3e} krad")
             metrics[f"tid_{d:g}mm"] = {"value": t, "unit": "krad"}
-    path = Path(os.environ["FACTORY_RUN_DIR"]) / "metrics.json"
+    path = Path(os.environ["FACTORY_RUN_DIR"]) / "run" / "metrics.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
     existing = json.loads(path.read_text()) if path.exists() else {}
     path.write_text(json.dumps({**existing, **metrics}, indent=2))
 

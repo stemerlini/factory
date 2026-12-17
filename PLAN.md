@@ -189,6 +189,25 @@ script runs (logs, metrics, plots) among the simulation results.
   committed with the project. The study fingerprint already skips `runs/`.
 - `factory store-migrate` also moves such runs out of Vault into the project.
 
+### One record layout (decided 2026-12-17)
+
+Vault now defines one layout for every producer, so `~/Data` is organised by what the data
+is, not by the tool that wrote it: `<root>/<domain>/<type>/<id>/` with `record.toml`,
+`input/` (what the tool was given), `output/` (what it wrote, untouched), `run/` (log,
+metrics) and `data/` (normalised copies). Vault renamed `transport` to
+`radiation_transport` and refuses the old name.
+
+- `geant4` runs are filed as `radiation_transport`. Supersedes `transport` above.
+- Every new run, filed or kept in the project, writes `run/log.txt` and `run/metrics.json`
+  (`factory.metrics.write`, IRENE's dose table) and its inputs in `input/` (`ctx.input_dir`,
+  Geant4's CAD).
+- Old runs are committed in projects and not rewritten: every reader (`factory log`, the
+  TUI's run log, cargo's collect, metrics) falls back to top-level `log.txt`/`metrics.json`.
+  Metrics from both places are merged, `run/` winning, so a script that still writes
+  `$FACTORY_OUTPUTS/../metrics.json` keeps working.
+- `factory store-migrate` copies into the new layout; `vault migrate` moves records already
+  in Vault, so Factory does not rewrite them.
+
 ## Iteration and trade studies
 
 - A study can **sweep** parameters (`[sweep] gap_mm = [10, 20, 50]`); the run produces a

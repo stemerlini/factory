@@ -3,9 +3,13 @@
 data in the project, ``studies/<study>/runs/<run id>/`` beside its run record. Vault
 organises data, not the work that produced it.
 
+Every run folder has the one layout Vault defines for all producers: ``input/`` (what the
+task was given), ``output/`` (what it wrote, untouched) and ``run/`` (``log.txt``,
+``metrics.json``). Runs written before this layout keep ``log.txt`` and ``metrics.json``
+beside ``output/`` and their inputs in ``inputs/``; every reader finds either.
+
 A filed run is one Vault record, ``<library>/simulations/<type>/<project>-<study>-<run id>``,
-with a deterministic id so Factory finds it without asking: the record holds the run's
-``log.txt``, ``metrics.json`` and ``output/`` (what the task wrote). Factory opens the
+with a deterministic id so Factory finds it without asking. Factory opens the
 record with ``vault new`` when a run starts and seals it (checksums, status) when it ends;
 the run record in git stays the provenance. The library is ``[store] root`` in
 ``factory.toml`` (default ``~/Data``, or ``$VAULT_LIBRARY``).
@@ -26,11 +30,17 @@ if TYPE_CHECKING:
     from .project import Project
 
 DOMAIN = "simulations"
-OUTPUT = "output"
+INPUT = "input"  # what the task was given: set-up, parameters, the files it read
+OUTPUT = "output"  # what the task wrote, untouched
+RUN = "run"  # how the run went: log.txt, metrics.json
+LOG = "log.txt"
+METRICS = "metrics.json"
+# Earlier layouts: loose files beside output/ belong in run/; renamed folders.
+OLD_FOLDERS = {"inputs": INPUT, "outputs": OUTPUT}
 DATA = {".csv", ".txt", ".dat", ".npz", ".h5", ".root"}  # files that become datasets
 # Modules whose runs are simulation data, and the Vault type they are filed under.
-TYPES = {"irene": "rad_environment", "geant4": "transport", "pic": "plasma", "ngspice": "circuit",
-         "bspice": "circuit"}
+TYPES = {"irene": "rad_environment", "geant4": "radiation_transport", "pic": "plasma",
+         "ngspice": "circuit", "bspice": "circuit"}
 
 
 def slug(text: str) -> str:
@@ -56,6 +66,22 @@ def run_folder(project: Project, study: Study, run_id: str) -> Path:
     return (
         project.store_root / DOMAIN / record_type(study) / record_id(project, study, run_id)
     )
+
+
+def log_file(folder: Path) -> Path:
+    """Where a new run writes its log."""
+    return folder / RUN / LOG
+
+
+def find_log(folder: Path) -> Path:
+    """A run's log: ``run/log.txt``, or ``log.txt`` for a run in the earlier layout."""
+    new, old = folder / RUN / LOG, folder / LOG
+    return old if old.exists() and not new.exists() else new
+
+
+def metrics_files(folder: Path) -> list[Path]:
+    """A run's metrics files, earlier layout first (later ones win when merged)."""
+    return [f for f in (folder / METRICS, folder / RUN / METRICS) if f.is_file()]
 
 
 def command() -> str:
@@ -86,6 +112,7 @@ def open_record(
     folder = run_folder(project, study, run_id)
     if not filed(study):
         (folder / OUTPUT).mkdir(parents=True, exist_ok=True)
+        (folder / RUN).mkdir(exist_ok=True)
     elif not (folder / "record.toml").exists():
         args = [
             "new",
@@ -105,6 +132,7 @@ def open_record(
         for parent in parents or []:
             args += ["--parent", parent]
         _run(project, *args)
+        (folder / RUN).mkdir(parents=True, exist_ok=True)
     return folder
 
 
@@ -160,11 +188,16 @@ def exists(project: Project, study: Study, run_id: str) -> bool:
 
 
 def _copy(src: Path, folder: Path) -> None:
+    """Copy a run's data into ``folder``, in the current layout."""
     folder.mkdir(parents=True, exist_ok=True)
     for item in src.iterdir():
         if item.name == "record.toml":
             continue
-        dest = folder / (OUTPUT if item.name == "outputs" else item.name)
+        if item.name in (LOG, METRICS):
+            (folder / RUN).mkdir(exist_ok=True)
+            dest = folder / RUN / item.name
+        else:
+            dest = folder / OLD_FOLDERS.get(item.name, item.name)
         if item.is_dir():
             shutil.copytree(item, dest, dirs_exist_ok=True)
         else:

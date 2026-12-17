@@ -248,7 +248,10 @@ def test_geant4_run_command_from_a_stack(make, monkeypatch):
         "app": "factory-g4", "macro": "m.mac", "physics": "QBBC", "sensitive": "", "threads": 4,
         "tracks": 5,
     }, {"stack": stack_file})
+    fetched = []
+    monkeypatch.setattr("factory.modules.stack.fetch", lambda _, dest: fetched.append(dest) or [])
     argv = run_command(ctx).argv
+    assert fetched == [ctx.run_dir / "input"]  # CAD the run read goes in input/
     gdml = ctx.outputs_dir / "geometry.gdml"
     assert gdml.is_file()
     assert argv[:9] == ["factory-g4", "--gdml", str(gdml), "--physics", "QBBC",
