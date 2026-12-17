@@ -190,7 +190,7 @@ and its volumes placed with the origin of its frame at `position_mm`. Volume nam
 The run writes `cad.json` (refs and pins). `layers` is optional when `cad` parts make the whole
 geometry (a head drawn entirely in eBrick): no placeholder layer is needed. A ref may carry the
 `ebrick:` prefix (optional; the old `brick:` prefix and prefix-less pins still resolve). Only
-`ebrick` need be on PATH. The library is `~/Data/models` (`EBRICK_LIBRARY`, or the older
+`ebrick` need be on PATH. The library is `~/Data/designs` (`EBRICK_LIBRARY`, or the older
 `BRICK_LIBRARY`).
 
 Output `events.csv`: `species,E_MeV,<volume>_keV…,back,escape`, one row per primary. `back` = the
