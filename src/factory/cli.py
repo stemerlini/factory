@@ -189,11 +189,11 @@ def cmd_study_run(args):
     if args.wait:
         run = runs.execute(p, study)
         if not args.json:
-            print(runs.run_dir(p, run).joinpath("log.txt").read_text(), end="")
+            print(vault.find_log(runs.run_dir(p, run)).read_text(), end="")
         out(args, run.to_dict(), f"{run.id}: {run.status} {run.error}".rstrip())
         return 0 if run.status == "done" else 1
     run_id = runs.start(p, study)
-    out(args, {"run": run_id, "log": vault.run_folder(p, study, run_id) / "log.txt"},
+    out(args, {"run": run_id, "log": vault.log_file(vault.run_folder(p, study, run_id))},
         f"Started {study.key} run {run_id}")
 
 
@@ -218,7 +218,7 @@ def cmd_store_migrate(args):
 def cmd_log(args):
     p = load(args)
     _, run = runs.get(p, args.run)
-    print(runs.run_dir(p, run).joinpath("log.txt").read_text(), end="")
+    print(vault.find_log(runs.run_dir(p, run)).read_text(), end="")
 
 
 def cmd_cancel(args):

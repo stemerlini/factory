@@ -12,7 +12,8 @@ from pathlib import Path
 
 
 def write(name: str, value: float, unit: str = "") -> None:
-    path = Path(os.environ["FACTORY_RUN_DIR"]) / "metrics.json"
+    path = Path(os.environ["FACTORY_RUN_DIR"]) / "run" / "metrics.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
     data = json.loads(path.read_text()) if path.exists() else {}
     data[name] = {"value": float(value), "unit": unit}
     path.write_text(json.dumps(data, indent=2))

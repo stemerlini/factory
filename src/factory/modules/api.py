@@ -54,7 +54,7 @@ class RunContext:
     project: Project
     study: Study
     run_id: str
-    run_dir: Path  # the run's Vault record: log.txt, metrics.json, output/
+    run_dir: Path  # the run's folder: input/, output/, run/ (log.txt, metrics.json)
     params: dict[str, Any]
     inputs: dict[str, Path]  # resolved: project files or upstream run outputs
     toolchain_env: dict[str, str] = field(default_factory=dict)
@@ -62,6 +62,10 @@ class RunContext:
     @property
     def outputs_dir(self) -> Path:
         return self.run_dir / "output"
+
+    @property
+    def input_dir(self) -> Path:
+        return self.run_dir / "input"
 
     @property
     def element_dir(self) -> Path:

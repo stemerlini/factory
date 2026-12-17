@@ -267,4 +267,11 @@ proton 3, other 4, outlines 6. `o` on a `stack.yaml` shows the stack alone. Need
 A module is a `factory.modules.api.Module` with tasks, tools, viewers, element kinds, file
 kinds, toolchains and checks. Built-ins live in `src/factory/modules/`; external packages
 register through the `factory.modules` entry-point group. A task builds a `Command` from a
-`RunContext`; Factory runs it, logs it, and reads `metrics.json` plus the task's `collect`.
+`RunContext`; Factory runs it, logs it, and reads `run/metrics.json` plus the task's `collect`.
+
+Every run folder, filed in Vault (IRENE → `rad_environment`, Geant4 → `radiation_transport`,
+PIC, ngspice) or kept in the project (`studies/<study>/runs/<run id>/`), has the layout Vault
+defines for every producer: `input/` (what the task was given, `ctx.input_dir`), `output/`
+(what it wrote, `ctx.outputs_dir`) and `run/` (`log.txt`, `metrics.json`). Runs written
+before keep `log.txt` and `metrics.json` beside `output/` and their inputs in `inputs/`;
+Factory still reads them, and `factory store-migrate` copies into the new layout.

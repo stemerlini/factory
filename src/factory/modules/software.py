@@ -7,6 +7,7 @@ import shutil
 import sys
 import xml.etree.ElementTree as ET
 
+from .. import vault
 from ..model import Metric
 from .api import Command, ElementKind, FileKind, Module, Param, RunContext, Task
 
@@ -48,7 +49,7 @@ RESULT = re.compile(r"^test result: .*?(\d+) passed; (\d+) failed; (\d+) ignored
 
 def cargo_collect(ctx: RunContext) -> dict[str, Metric]:
     """Sum the ``test result:`` line of every test binary and doctest run."""
-    log = ctx.run_dir / "log.txt"
+    log = vault.find_log(ctx.run_dir)
     ctx.outputs_dir.mkdir(parents=True, exist_ok=True)
     shutil.copy(log, ctx.outputs_dir / "cargo-test.log")
     found = [tuple(map(int, m.groups())) for m in RESULT.finditer(log.read_text(errors="replace"))]

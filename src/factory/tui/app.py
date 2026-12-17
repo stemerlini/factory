@@ -51,6 +51,7 @@ from .. import (
     review,
     runs,
     trace,
+    vault,
 )
 from ..model import GATES as GATES_ORDER
 from ..model import Element
@@ -855,7 +856,7 @@ class FactoryApp(App):
         except LookupError:
             return
         try:
-            with open(runs.run_dir(self.project, run) / "log.txt", "rb") as f:
+            with open(vault.find_log(runs.run_dir(self.project, run)), "rb") as f:
                 f.seek(self._log_pos)
                 chunk = f.read()
         except OSError:

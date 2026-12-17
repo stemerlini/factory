@@ -150,8 +150,10 @@ was added and where>"`.
 - Notes and reports: the user's Obsidian vault (`factory status` shows whether it is configured).
 - Design data — requirements, architecture, studies, CAD, KiCad, code: the project repo.
 - Run outputs: simulation data (IRENE, Geant4, PIC, ngspice runs) go to Vault, one record
-  per run (`simulations/<type>/<project>-<study>-<run id>`, with `output/`, `log.txt`,
-  `metrics.json`); `vault show <id>` or the `vault` MCP tools find it. Scripts and other
+  per run (`simulations/<type>/<project>-<study>-<run id>`, type e.g. `rad_environment`,
+  `radiation_transport`), laid out as `input/` (what the task was given), `output/` (what it
+  wrote) and `run/` (`log.txt`, `metrics.json`); `vault show <id>` or the `vault` MCP tools
+  find it. Older runs keep `log.txt`/`metrics.json` at the top and `inputs/`; both are read. Scripts and other
   calculations keep the same files in the project, `studies/<study>/runs/<run id>/`. The run
   record in git is the provenance. `factory store-migrate [OLD]` puts each run's data where
   it belongs (from the older run store `~/Data/factory`, or out of Vault for scripts).

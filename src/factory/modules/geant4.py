@@ -60,7 +60,7 @@ def run_command(ctx: RunContext) -> Command:
         if geometry.suffix.lower() != ".gdml":
             spec = stacks.load(geometry)
             ctx.outputs_dir.mkdir(parents=True, exist_ok=True)
-            cad = stacks.fetch(spec, ctx.run_dir / "inputs")
+            cad = stacks.fetch(spec, ctx.input_dir)
             gdml, names = ctx.outputs_dir / "geometry.gdml", stacks.sensitive(spec, cad)
             gdml.write_text(stacks.to_gdml(spec, cad))
             if cad:

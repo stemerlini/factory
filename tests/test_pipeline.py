@@ -1,6 +1,6 @@
 import pytest
 
-from factory import config, pipeline, runs, trace
+from factory import config, pipeline, runs, trace, vault
 from factory.project import ProjectError, write_study
 
 
@@ -23,11 +23,20 @@ def test_run_metrics_trace_and_staleness(make):
     p = make()
     assert pipeline.states(p)["S001"].status == pipeline.PENDING
     run = runs.execute(p, p.study("S001"))
-    assert run.status == "done", runs.run_dir(p, run).joinpath("log.txt").read_text()
+    assert run.status == "done", vault.find_log(runs.run_dir(p, run)).read_text()
     assert run.metrics["G_geom"].unit == "cm2 sr"
     assert pipeline.states(p)["S001"].status == pipeline.OK
     assert by_id(p)["SYS-002"].status == trace.PASS
     assert by_id(p)["SYS-003"].status == trace.PENDING
+    folder = runs.run_dir(p, run)
+    assert (folder / "run/metrics.json").is_file() and (folder / "run/log.txt").is_file()
+    assert not (folder / "metrics.json").exists() and not (folder / "log.txt").exists()
+
+    # a run written in the earlier layout (committed in a project) is still read
+    for name in ("metrics.json", "log.txt"):
+        (folder / "run" / name).rename(folder / name)
+    assert runs.read_metrics(folder)["G_geom"].unit == "cm2 sr"
+    assert vault.find_log(folder) == folder / "log.txt"
 
     stack = p.root / "geometry/stack.yaml"
     stack.write_text(stack.read_text().replace("gap_mm: 20.0", "gap_mm: 500.0"))
@@ -94,7 +103,7 @@ def test_flow_down_rolls_up(make):
 def test_software_tests_are_metrics(make):
     p = make()
     run = runs.execute(p, p.study("fsw/S001"))
-    assert run.status == "done", runs.run_dir(p, run).joinpath("log.txt").read_text()
+    assert run.status == "done", vault.find_log(runs.run_dir(p, run)).read_text()
     assert run.metrics["tests"].value == 1 and run.metrics["tests_failed"].value == 0
     assert by_id(p)["SW-001"].status == trace.PASS
 
@@ -125,9 +134,8 @@ def test_fingerprints_match_runs_recorded_before_the_digest_cache(tmp_path):
 def test_runs_are_filed_in_vault_with_their_parents(make, monkeypatch):
     import tomllib
 
-    from factory import vault
-
-    monkeypatch.setattr(vault, "TYPES", {"script": "calc"})  # as if script made sim data
+    # as if script made Geant4's data: Vault accepts the type geant4 is filed under
+    monkeypatch.setattr(vault, "TYPES", {"script": vault.TYPES["geant4"]})
     p = make("blank")
     d = p.root / "studies"
     write_study(d / "S001-a", {"task": "script", "params": {"file": "a.py"}})
@@ -141,20 +149,18 @@ def test_runs_are_filed_in_vault_with_their_parents(make, monkeypatch):
 
     def record(run):
         folder = runs.run_dir(p, run)
-        assert folder.parent == p.store_root / "simulations" / "calc"
+        assert folder.parent == p.store_root / "simulations" / "radiation_transport"
         return folder, tomllib.loads((folder / "record.toml").read_text())
 
     folder, rec = record(up)
     assert rec["status"] == "complete" and (folder / "output/v").is_file()
-    assert {f["path"] for f in rec["files"]} >= {"output/v", "log.txt"}
+    assert {f["path"] for f in rec["files"]} >= {"output/v", "run/log.txt"}
     _, rec = record(down)
     assert rec["status"] == "failed" and len(rec["parents"]) == 1
     assert rec["parents"][0].endswith(up.id)
 
 
 def test_calculations_stay_in_the_project_and_leave_vault(make):
-    from factory import vault
-
     p = make("blank")
     d = p.root / "studies"
     write_study(d / "S001-a", {"task": "script", "params": {"file": "a.py"}})
@@ -167,7 +173,7 @@ def test_calculations_stay_in_the_project_and_leave_vault(make):
         "assert open(v).read() == '1'\n")
     up = runs.execute(p, p.study("S001"))
     down = runs.execute(p, p.study("S002"))
-    assert down.status == "done", runs.run_dir(p, down).joinpath("log.txt").read_text()
+    assert down.status == "done", vault.find_log(runs.run_dir(p, down)).read_text()
     assert runs.run_dir(p, up) == d / "S001-a/runs" / up.id
     assert (d / "S001-a/runs" / up.id / "output/v").is_file()
     assert not (p.store_root / "simulations").exists()
@@ -178,8 +184,12 @@ def test_calculations_stay_in_the_project_and_leave_vault(make):
     (stray / "output").mkdir(parents=True)
     (stray / "record.toml").write_text('id = "x"\n')
     (stray / "output/w").write_text("2")
+    (stray / "log.txt").write_text("old log")  # earlier layout, put into the current one
+    (stray / "inputs").mkdir()
     assert (up.id, "moved from Vault to the project") in vault.migrate(p, p.root, runs.history)
     assert (d / "S001-a/runs" / up.id / "output/w").read_text() == "2"
+    assert (d / "S001-a/runs" / up.id / "run/log.txt").read_text() == "old log"
+    assert (d / "S001-a/runs" / up.id / "input").is_dir()
     assert not (d / "S001-a/runs" / up.id / "record.toml").exists()
     assert not (p.store_root / "simulations/script").exists()
 

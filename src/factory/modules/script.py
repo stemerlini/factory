@@ -1,7 +1,7 @@
 """The escape hatch: run any Python script as a study.
 
 The script gets its context through environment variables and writes metrics to
-``$FACTORY_OUTPUTS/../metrics.json`` (or ``factory.metrics.write``). Any analysis starts
+``$FACTORY_RUN_DIR/run/metrics.json`` (or ``factory.metrics.write``). Any analysis starts
 here and becomes a module only when it is reused across projects.
 """
 
