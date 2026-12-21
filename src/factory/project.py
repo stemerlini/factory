@@ -148,11 +148,12 @@ class Project:
         return out.stdout.strip()
 
     def git_checked(self, *args: str) -> str:
-        """Run git and raise ProjectError with git's own message if it fails."""
+        """Run git and raise ProjectError with git's whole message (a hook's too) if it fails."""
         out = subprocess.run(["git", "-C", str(self.root), *args], capture_output=True, text=True)
         if out.returncode:
-            msg = (out.stderr.strip().splitlines() or ["failed"])[-1]
-            raise ProjectError(f"git {args[0]}: {msg}")
+            msg = (out.stderr.strip() or out.stdout.strip() or "failed")
+            sep = "\n" if "\n" in msg else " "
+            raise ProjectError(f"git {args[0]}:{sep}{msg}")
         return out.stdout.strip()
 
     def commit(self) -> tuple[str | None, bool]:

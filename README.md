@@ -202,7 +202,8 @@ Submitting commits the accepted files (with the proposal's title as the message,
 can edit), discards the rejected ones, and sends your comments, plus any overall feedback,
 to the agent, which revises and stops again for review. Marks are kept in
 `.factory/review.json` until you submit, so a review can span sessions. `enter` on a
-decision answers it.
+decision answers it. If git refuses the commit (a pre-commit hook, say), the error shows
+git's whole message, the hook's lines included, so you know what to fix.
 
 `A` opens Claude Code in its own terminal window instead, as before:
 

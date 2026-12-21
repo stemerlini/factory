@@ -219,3 +219,16 @@ def test_request_delivered_accepted_or_rejected(make, tmp_path, capsys):
     assert main(["requests", "--accept", job.id]) == 0
     assert "plate/w13@v1#sha256:ab" in requests.report(requests.get(job.id))
     capsys.readouterr()
+
+
+def test_failed_commit_shows_the_hook_message(make):
+    p = make()
+    commit_all(p)
+    hook = p.root / ".git/hooks/pre-commit"
+    hook.write_text("#!/bin/sh\necho 'customer name in:' >&2\necho 'notes.md:3' >&2\n"
+                    "echo 'commit rejected' >&2\nexit 1\n")
+    hook.chmod(0o755)
+    (p.root / "elements/fee/notes.md").write_text("new\n")
+    with pytest.raises(ProjectError) as e:
+        review.approve(p, ["elements/fee/notes.md"], "Add notes")
+    assert "customer name in:" in str(e.value) and "notes.md:3" in str(e.value)
