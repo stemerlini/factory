@@ -1316,7 +1316,7 @@ class FactoryApp(App):
             try:
                 out = review.submit(self.project, self.marks, message, overall)
             except ProjectError as e:
-                self.notify(str(e), severity="error", timeout=8)
+                self.notify(str(e), severity="error", timeout=8 + 2 * str(e).count("\n"))
                 return
             for path in out.rejected:
                 journal.record(self.project, "reject", f"Discarded the change to {path}",
